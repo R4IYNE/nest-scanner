@@ -1,0 +1,45 @@
+# Builds the iPhone app, unsigned, on a Mac. Started by hand only, and only when the owner has said yes to that run:
+# a Mac is free while this repository is public and about $0.06 a minute if it is ever made private.
+name: app
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: app
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: brew install xcodegen
+      - run: mkdir -p DerivedData && xcodegen generate
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild build -project NestScanner.xcodeproj -scheme NestScanner -configuration Release \
+            -destination generic/platform=iOS -derivedDataPath DerivedData \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= \
+            2>&1 | tee build.log | grep -E "error:|warning:|BUILD" || true
+          grep -q "BUILD SUCCEEDED" build.log
+      - name: Pack
+        run: |
+          mkdir Payload
+          cp -R DerivedData/Build/Products/Release-iphoneos/NestScanner.app Payload/
+          test -x Payload/NestScanner.app/NestScanner
+          test -f "Payload/NestScanner.app/Icon60@3x.png"
+          plutil -p Payload/NestScanner.app/Info.plist
+          zip -qry NestScanner.ipa Payload
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: NestScanner
+          path: |
+            NestScanner.ipa
+            build.log
+          retention-days: 14
