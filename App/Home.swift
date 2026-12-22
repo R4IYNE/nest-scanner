@@ -13,8 +13,10 @@ final class Home: ObservableObject {
     @Published private(set) var sending = Sending.no
     @Published var address: String
 
+    /// Whether scans the PC already has are still on the phone too.
+    @Published private(set) var copies = false
+
     private var token: String?
-    private var sent: URL?  // the phone's copy of what the PC now has
     private let kept = UserDefaults.standard
     private static let folder = URL.documentsDirectory
     private static let tasksFile = folder.appendingPathComponent("tasks.json")
@@ -25,6 +27,9 @@ final class Home: ObservableObject {
         measured = kept.stringArray(forKey: "measured") ?? []
         tasks = Self.read(Self.tasksFile)
         shapes = Self.read(Self.shapesFile) ?? [:]
+        token = kept.string(forKey: "token")
+        paired = token != nil
+        copies = !sentCopies.isEmpty
     }
 
     private static func read<T: Decodable>(_ url: URL) -> T? {
@@ -74,8 +79,19 @@ final class Home: ObservableObject {
         let list = try await Sender(wire: HTTPWire(address: address, token: token)).tasks()
         self.token = token
         paired = true
-        tasks = list
+        kept.set(token, forKey: "token")
         kept.set(address, forKey: "address")
+        try take(list)
+    }
+
+    /// For when the PC has moved to another address, or no longer knows this phone.
+    func unpair() {
+        (token, paired) = (nil, false)
+        kept.removeObject(forKey: "token")
+    }
+
+    private func take(_ list: Tasks) throws {
+        tasks = list
         try JSONEncoder().encode(list).write(to: Self.tasksFile, options: .atomic)
     }
 
@@ -86,10 +102,12 @@ final class Home: ObservableObject {
         UIApplication.shared.isIdleTimerDisabled = true
         defer { UIApplication.shared.isIdleTimerDisabled = false }
         do {
+            let sender = try Sender(wire: HTTPWire(address: address, token: token))
+            try take(await sender.tasks())  // first, as it finds out at once whether the PC is there and knows this phone
             let folder = try visitFolder(), device = Self.device
             let rooms = try await Task.detached { try Visit.close(folder, device: device, checksum: checksum).rooms.map(\.id) }.value
             sending = .sending(0)
-            try await Sender(wire: HTTPWire(address: address, token: token)).send(folder) { part in
+            try await sender.send(folder) { part in
                 Task { @MainActor in
                     if case .sending = self.sending { self.sending = .sending(part) }
                 }
@@ -97,18 +115,25 @@ final class Home: ObservableObject {
             for r in rooms { shapes[r]?.sent = true }
             saveShapes()
             kept.removeObject(forKey: "visit")
-            sent = folder
+            copies = true
             sending = .done
         } catch {
-            if case let SendError.refused(status, _) = error, status == 401 { (self.token, paired) = (nil, false) }
+            if case let SendError.refused(status, _) = error, status == 401 { unpair() }
             sending = .failed(error.localizedDescription)
         }
     }
 
-    func deleteSentCopy() {
-        if let sent { try? FileManager.default.removeItem(at: sent) }
-        sent = nil
-        sending = .no
+    /// Every visit but the open one: a visit is closed only once the PC has checked all of it.
+    private var sentCopies: [URL] {
+        let scans = Self.folder.appendingPathComponent("Scans"), open = kept.string(forKey: "visit")
+        let all = (try? FileManager.default.contentsOfDirectory(at: scans, includingPropertiesForKeys: nil)) ?? []
+        return all.filter { $0.lastPathComponent != open }
+    }
+
+    func deleteSentCopies() {
+        for copy in sentCopies { try? FileManager.default.removeItem(at: copy) }
+        copies = !sentCopies.isEmpty
+        if sending == .done { sending = .no }
     }
 
     func closeSending() { if sending == .done { sending = .no } }

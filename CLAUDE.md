@@ -25,8 +25,9 @@ README.md.
 
 ## Now
 
-Run once on a phone: depth stays on under RoomPlan, and photos and depth line up. That run lost its room to a side file
-that would not write, and ARKit slipped by centimetres on quick turns; the PC mends the slips. The fixes since then have
-not been on a phone. Still to be seen there: a whole send, whether a saved map is recognised, and the 3D walk in the app.
+Two scans of one room on a phone, the second saved and sent whole over Wi-Fi; they measure the same to about 2 cm. ARKit
+slips by centimetres on quick turns and the PC mends it. RoomPlan's own raw result never encodes, so it is set aside.
+Not yet on a phone: a third as many photos, pairing that lasts, and deleting sent copies later. Still to be seen there:
+whether a saved map is recognised, the ruler on known pieces, and the 3D walk in the app.
 
 - Only the frames, marks and surfaces may stop a room being saved. Anything else goes through `RoomWriter.aside`.

@@ -6,6 +6,7 @@ struct RoomsScreen: View {
     @EnvironmentObject private var scanner: Scanner
     @State private var room: Tasks.Room?
     @State private var showSend = false
+    @State private var askDelete = false
     /// Back to the planner, when the rooms are shown over it.
     var back: (@MainActor () -> Void)?
 
@@ -24,6 +25,7 @@ struct RoomsScreen: View {
                     ForEach(rooms) { r in
                         Button { room = r } label: { row(r) }.buttonStyle(.plain)
                     }
+                    if home.copies { Button("Delete the phone's copy of what was sent") { askDelete = true } }
                 }
                 .padding(20)
             }
@@ -39,6 +41,9 @@ struct RoomsScreen: View {
         .background(.black)
         .preferredColorScheme(.dark)
         .fullScreenCover(item: $room) { ScanScreen(room: $0).preferredColorScheme(.dark) }
+        .confirmationDialog("The PC has these scans and has checked them. Delete them from the phone?", isPresented: $askDelete, titleVisibility: .visible) {
+            Button("Delete them", role: .destructive) { home.deleteSentCopies() }
+        }
         .sheet(isPresented: $showSend, onDismiss: home.closeSending) { SendScreen().preferredColorScheme(.dark) }
     }
 
@@ -74,7 +79,7 @@ struct SendScreen: View {
             case .done:
                 Text("The PC has every file and has checked them.")
                 Button("Delete the phone's copy") {
-                    home.deleteSentCopy()
+                    home.deleteSentCopies()
                     dismiss()
                 }
                 .buttonStyle(BigButton())
@@ -91,6 +96,7 @@ struct SendScreen: View {
                 }
                 if home.paired {
                     Button("Send") { Task { await home.send() } }.buttonStyle(BigButton())
+                    if case .failed = home.sending { Button("Pair with the PC again") { home.unpair() } }
                 } else {
                     PairFields { Task { await home.send() } }
                 }

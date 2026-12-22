@@ -43,6 +43,24 @@ final class FrameGateTests: XCTestCase {
     }
 }
 
+extension FrameGateTests {
+    /// A slow turn on the spot and a walk across the room: a dozen photos or so for each, not one a step.
+    func testARoomTakesTensOfPhotosNotHundreds() {
+        var g = FrameGate(), kept = 0
+        for i in 0 ..< 200 {  // once round in 20 seconds
+            if g.ask(looking(Float(i) * 2 * .pi / 200), time: Double(i) / 10, light: 900, tracking: true) == .keep { kept += 1 }
+        }
+        XCTAssertTrue((13 ... 15).contains(kept), "\(kept)")
+        g = FrameGate()
+        kept = 0
+        for i in 0 ..< 100 {  // 4 m in 10 seconds
+            let at = Vec3(Float(i) * 0.04, 1.4, 0)
+            if g.ask(looking(0, at: at), time: Double(i) / 10, light: 900, tracking: true) == .keep { kept += 1 }
+        }
+        XCTAssertTrue((12 ... 14).contains(kept), "\(kept)")
+    }
+}
+
 final class CoverageTests: XCTestCase {
     /// A room 4 x 3 x 2.4 m.
     let walls: [Panel] = {

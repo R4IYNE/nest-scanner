@@ -4,8 +4,10 @@ import Foundation
 public struct FrameGate: Sendable {
     public enum Answer: Equatable, Sendable { case keep, same, tooFast, tooDark, lost }
 
-    public var step: Float = 0.15  // m moved since the last kept frame
-    public var turn: Float = 10 * .pi / 180
+    // Two scans of one real room, cut down to the third of their frames these keep (from 0.15 m and 10 degrees), still
+    // measured the same: walls to about 2 cm, doorways to 4. Its walls and ceiling had no more gaps; one floor had some.
+    public var step: Float = 0.3  // m moved since the last kept frame
+    public var turn: Float = 25 * .pi / 180
     public var fastest: Float = 0.7  // m/s, over which the picture smears
     public var fastestTurn: Float = 60 * .pi / 180
     public var darkest: Float = 100  // ARKit's ambient estimate, about 1000 in a well lit room
