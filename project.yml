@@ -28,16 +28,17 @@ targets:
     info:
       path: DerivedData/Info.plist
       properties:
-        CFBundleDisplayName: Nest Scanner
+        CFBundleDisplayName: Nest Planner
         # loose icon files, so that no asset catalogue has to be built
         CFBundleIcons:
           CFBundlePrimaryIcon:
             CFBundleIconFiles: [Icon60]
         UILaunchScreen: {}
-        UIUserInterfaceStyle: Dark
-        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        # the planner turns with the phone; Turning keeps the scanner upright
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UIRequiredDeviceCapabilities: [arkit]
-        NSCameraUsageDescription: The camera and the depth sensor measure your rooms. Nothing leaves the phone until you send it to your own PC.
+        NSCameraUsageDescription: The camera and the depth sensor measure your rooms, and take photos you add to your planner. Scans leave the phone only when you send them to your own PC.
+        NSPhotoLibraryAddUsageDescription: Saves the pictures you choose to keep from your planner.
         NSLocalNetworkUsageDescription: Finished scans are sent to your own PC over your Wi-Fi.
         # scans can also be copied off by cable or the Files app
         UIFileSharingEnabled: true

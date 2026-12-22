@@ -10,6 +10,6 @@ call .\swiftc.cmd %FLAGS% -emit-module -module-name CryptoKit -emit-module-path 
 call .\swiftc.cmd %FLAGS% -emit-module -module-name Apple -emit-module-path %O%\Apple.swiftmodule Check\Apple.swift || exit /b 1
 call .\swiftc.cmd %FLAGS% -emit-module -module-name Combine -emit-module-path %O%\Combine.swiftmodule Check\Combine.swift || exit /b 1
 call .\swiftc.cmd %FLAGS% -emit-module -module-name SwiftUI -emit-module-path %O%\SwiftUI.swiftmodule Check\SwiftUI.swift || exit /b 1
-for %%m in (ARKit AVFoundation CoreImage RoomPlan SceneKit UIKit) do call .\swiftc.cmd %FLAGS% -emit-module -module-name %%m -emit-module-path %O%\%%m.swiftmodule Check\Reexport.swift || exit /b 1
-call .\swiftc.cmd -swift-version 5 -parse-as-library -I %O% -typecheck App\Bridge.swift App\Drawing.swift App\Hologram.swift App\Home.swift App\NestScannerApp.swift App\Recorder.swift App\RoomsScreen.swift App\ScanScreen.swift App\Scanner.swift || exit /b 1
+for %%m in (ARKit AVFoundation CoreImage RoomPlan SceneKit UIKit WebKit) do call .\swiftc.cmd %FLAGS% -emit-module -module-name %%m -emit-module-path %O%\%%m.swiftmodule Check\Reexport.swift || exit /b 1
+call .\swiftc.cmd -swift-version 5 -parse-as-library -I %O% -typecheck App\Bridge.swift App\Drawing.swift App\Hologram.swift App\Home.swift App\NestScannerApp.swift App\Planner.swift App\Recorder.swift App\RoomsScreen.swift App\ScanScreen.swift App\Scanner.swift || exit /b 1
 echo App type-checks against the stand-ins

@@ -3,6 +3,7 @@
 // the check does not prove the app builds on a Mac: a signature here may be wrong.
 import Dispatch
 @_exported import Foundation
+@_exported import FoundationNetworking  // URLRequest, which is in Foundation itself on Apple's systems
 
 extension URL { public static var documentsDirectory: URL { fatalError() } }
 extension URLResourceKey { public static var volumeAvailableCapacityForImportantUsageKey: URLResourceKey { fatalError() } }
@@ -59,12 +60,55 @@ public final class AVCaptureDevice { public class func requestAccess(for: AVMedi
 
 // MARK: UIKit
 
-@MainActor open class UIView { public init() {}; public var backgroundColor: UIColor?; public var isUserInteractionEnabled = true }
+@MainActor open class UIView {
+    public init() {}
+    public var backgroundColor: UIColor?
+    public var isUserInteractionEnabled = true
+    public var window: UIWindow? { nil }
+}
+@MainActor public final class UIWindow: UIView { public var rootViewController: UIViewController? }
+@MainActor open class UIViewController {
+    public init() {}
+    public var presentedViewController: UIViewController? { nil }
+    public func present(_: UIViewController, animated: Bool, completion: (() -> Void)? = nil) {}
+    public func setNeedsUpdateOfSupportedInterfaceOrientations() {}
+}
+@MainActor public final class UIAlertAction {
+    public enum Style { case `default`, cancel, destructive }
+    public init(title: String?, style: Style, handler: ((UIAlertAction) -> Void)? = nil) {}
+}
+@MainActor public final class UIAlertController: UIViewController {
+    public enum Style { case actionSheet, alert }
+    public init(title: String?, message: String?, preferredStyle: Style) {}
+    public func addAction(_: UIAlertAction) {}
+}
+public struct UIInterfaceOrientationMask: OptionSet, Sendable {
+    public let rawValue: UInt
+    public init(rawValue: UInt) { self.rawValue = rawValue }
+    public static let portrait = Self(rawValue: 1), landscape = Self(rawValue: 2), allButUpsideDown = Self(rawValue: 3)
+}
+open class UIScene: NSObject, @unchecked Sendable {}
+public final class UIWindowScene: UIScene, @unchecked Sendable {
+    public class GeometryPreferences {
+        public final class iOS: GeometryPreferences { public init(interfaceOrientations: UIInterfaceOrientationMask? = nil) {} }
+    }
+    @MainActor public var keyWindow: UIWindow? { nil }
+    @MainActor public func requestGeometryUpdate(_: GeometryPreferences, errorHandler: ((any Error) -> Void)? = nil) {}
+}
+@MainActor public protocol UIApplicationDelegate: NSObjectProtocol {
+    func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask
+}
 public final class UIColor: @unchecked Sendable {
     public init(red: CGFloat, green: CGFloat, blue: CGFloat, alpha: CGFloat) {}
     public static let clear = UIColor(red: 0, green: 0, blue: 0, alpha: 0)
 }
-@MainActor public final class UIApplication { public static let shared = UIApplication(); public var isIdleTimerDisabled = false }
+@MainActor public final class UIApplication {
+    public static let shared = UIApplication()
+    public var isIdleTimerDisabled = false
+    public var connectedScenes: Set<UIScene> { [] }
+    public func open(_ url: URL, options: [String: Any] = [:], completionHandler completion: (@MainActor @Sendable (Bool) -> Void)? = nil) {}
+    public func open(_ url: URL, options: [String: Any] = [:]) async -> Bool { true }
+}
 @MainActor public final class UIImpactFeedbackGenerator {
     public enum FeedbackStyle { case light, medium, heavy, soft, rigid }
     public init(style: FeedbackStyle) {}
@@ -74,6 +118,40 @@ public final class UIColor: @unchecked Sendable {
     public enum FeedbackType { case success, warning, error }
     public init() {}
     public func notificationOccurred(_: FeedbackType) {}
+}
+
+// MARK: WebKit
+
+public final class NSKeyValueObservation {}
+public struct NSKeyValueObservedChange<T> {}
+public enum WKNavigationActionPolicy { case cancel, allow, download }
+@MainActor public final class WKNavigation {}
+@MainActor public final class WKFrameInfo { public var isMainFrame: Bool { true } }
+@MainActor public final class WKNavigationAction {
+    public var request: URLRequest { fatalError() }
+    public var targetFrame: WKFrameInfo? { nil }
+}
+@MainActor public final class WKWebViewConfiguration {}
+@MainActor public final class WKWindowFeatures {}
+@MainActor public final class WKWebView: UIView {
+    public weak var navigationDelegate: (any WKNavigationDelegate)?
+    public weak var uiDelegate: (any WKUIDelegate)?
+    public var url: URL? { nil }
+    @discardableResult public func load(_: URLRequest) -> WKNavigation? { nil }
+    public func observe<T>(_: KeyPath<WKWebView, T>, changeHandler: @escaping @Sendable (WKWebView, NSKeyValueObservedChange<T>) -> Void)
+        -> NSKeyValueObservation { NSKeyValueObservation() }
+}
+// Apple's are optional. Here they are required, so that one written slightly wrong is caught.
+@MainActor public protocol WKNavigationDelegate: NSObjectProtocol {
+    func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction) async -> WKNavigationActionPolicy
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!)
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: any Error)
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView)
+}
+@MainActor public protocol WKUIDelegate: NSObjectProtocol {
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction,
+                 windowFeatures: WKWindowFeatures) -> WKWebView?
+    func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo) async -> Bool
 }
 
 // MARK: SceneKit

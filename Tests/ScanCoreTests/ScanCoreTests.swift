@@ -269,6 +269,25 @@ final class SenderTests: XCTestCase {
         }
     }
 
+    func testThePlannerOpensOnlyAtASecureAddress() throws {
+        func site(_ planner: String) throws -> String? {
+            let list = #"{"rooms": [], "blanks": [], "pieces": []\#(planner)}"#
+            return try JSONDecoder().decode(Tasks.self, from: Data(list.utf8)).site?.absoluteString
+        }
+        XCTAssertEqual(try site(#", "planner": "https://planner.example""#), "https://planner.example")
+        XCTAssertNil(try site(#", "planner": "http://planner.example""#))
+        XCTAssertNil(try site(#", "planner": "https://""#))
+        XCTAssertNil(try site(""), "a PC that does not send one")
+    }
+
+    func testOnlyOtherSitesLeaveTheApp() {
+        let site = URL(string: "https://planner.example")!
+        for (link, out) in [("https://planner.example/flat?layout=1", false), ("https://shop.example/chair", true),
+                            ("http://shop.example", true), ("https://planner.example.shop.example", true), ("about:blank", false)] {
+            XCTAssertEqual(leaves(site, to: URL(string: link)!), out, link)
+        }
+    }
+
     func testAddresses() {
         XCTAssertNoThrow(try HTTPWire(address: " 192.168.1.20:8737 "))
         for bad in ["", "192.168.1.20", "http://x:1", "x:1/path", "a b:1"] { XCTAssertThrowsError(try HTTPWire(address: bad), bad) }

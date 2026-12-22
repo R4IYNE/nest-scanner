@@ -3,17 +3,23 @@ import SwiftUI
 
 @main
 struct NestScannerApp: App {
+    @UIApplicationDelegateAdaptor private var turning: Turning
     @StateObject private var home = Home()
     @StateObject private var scanner = Scanner()
 
     var body: some Scene {
         WindowGroup {
             Group {
-                if home.tasks == nil { PairScreen() } else { RoomsScreen() }
+                if let site = home.tasks?.site {
+                    PlannerScreen(address: site)
+                } else if home.tasks == nil {
+                    PairScreen()
+                } else {
+                    RoomsScreen()
+                }
             }
             .environmentObject(home)
             .environmentObject(scanner)
-            .preferredColorScheme(.dark)
             .tint(Color(Neon.cyan))
         }
     }
@@ -87,12 +93,13 @@ struct PairScreen: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                Text("Nest Scanner").font(.largeTitle.bold())
-                Text("Pair once to fetch the list of rooms. After that the scanning itself needs no Wi-Fi.")
+                Text("Nest Planner").font(.largeTitle.bold())
+                Text("Pair once with your PC to open your planner and fetch the list of rooms. After that, scanning needs no Wi-Fi.")
                 PairFields()
             }
             .padding(24)
         }
         .background(.black)
+        .preferredColorScheme(.dark)
     }
 }

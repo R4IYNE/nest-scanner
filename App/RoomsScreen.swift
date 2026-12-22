@@ -6,6 +6,8 @@ struct RoomsScreen: View {
     @EnvironmentObject private var scanner: Scanner
     @State private var room: Tasks.Room?
     @State private var showSend = false
+    /// Back to the planner, when the rooms are shown over it.
+    var back: (@MainActor () -> Void)?
 
     private var rooms: [Tasks.Room] { home.tasks?.rooms ?? [] }
 
@@ -13,6 +15,7 @@ struct RoomsScreen: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
+                    if let back { Button(action: back) { Label("Nest Planner", systemImage: "chevron.left") } }
                     Text("Your home").font(.largeTitle.bold())
                     Text("\(rooms.filter { home.shapes[$0.id] != nil }.count) of \(rooms.count) rooms scanned")
                         .font(.system(.body, design: .monospaced))
@@ -34,8 +37,9 @@ struct RoomsScreen: View {
             }
         }
         .background(.black)
-        .fullScreenCover(item: $room) { ScanScreen(room: $0) }
-        .sheet(isPresented: $showSend, onDismiss: home.closeSending) { SendScreen() }
+        .preferredColorScheme(.dark)
+        .fullScreenCover(item: $room) { ScanScreen(room: $0).preferredColorScheme(.dark) }
+        .sheet(isPresented: $showSend, onDismiss: home.closeSending) { SendScreen().preferredColorScheme(.dark) }
     }
 
     private func row(_ r: Tasks.Room) -> some View {

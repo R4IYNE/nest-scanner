@@ -49,7 +49,7 @@ public struct Either<A: View, B: View>: Leaf { nonisolated init() {} }
 }
 public enum HorizontalAlignment { case leading, center, trailing }
 public enum VerticalAlignment { case top, center, bottom, firstTextBaseline }
-public struct Alignment { public static let leading = Alignment(), center = Alignment() }
+public struct Alignment { public static let leading = Alignment(), center = Alignment(), bottom = Alignment() }
 public struct VStack<C: View>: Leaf { public init(alignment: HorizontalAlignment = .center, spacing: CGFloat? = nil, @ViewBuilder content: () -> C) {} }
 public struct HStack<C: View>: Leaf { public init(alignment: VerticalAlignment = .center, spacing: CGFloat? = nil, @ViewBuilder content: () -> C) {} }
 public struct ZStack<C: View>: Leaf { public init(alignment: Alignment = .center, @ViewBuilder content: () -> C) {} }
@@ -65,6 +65,7 @@ public struct Text: Leaf {
     public func font(_: Font?) -> Text { self }
 }
 public struct Image: Leaf { public init(systemName: String) {} }
+public struct Label: Leaf { public init(_: String, systemImage: String) {} }
 public struct TextField: Leaf { public init(_: String, text: Binding<String>) {} }
 public struct ProgressView: Leaf { public init() {}; public init(_: String) {} }
 public struct ButtonRole { public static let cancel = ButtonRole(), destructive = ButtonRole() }
@@ -146,6 +147,7 @@ extension View {
     public func task(_: @escaping @MainActor () async -> Void) -> some View { Any1() }
     public func onChange<V: Equatable>(of: V, initial: Bool = false, _: @escaping (V, V) -> Void) -> some View { Any1() }
     public func sheet<C: View>(isPresented: Binding<Bool>, onDismiss: (() -> Void)? = nil, @ViewBuilder content: @escaping () -> C) -> some View { Any1() }
+    public func fullScreenCover<C: View>(isPresented: Binding<Bool>, onDismiss: (() -> Void)? = nil, @ViewBuilder content: @escaping () -> C) -> some View { Any1() }
     public func fullScreenCover<I: Identifiable, C: View>(item: Binding<I?>, onDismiss: (() -> Void)? = nil, @ViewBuilder content: @escaping (I) -> C) -> some View { Any1() }
     public func confirmationDialog<A: View>(_: String, isPresented: Binding<Bool>, titleVisibility: Visibility = .automatic, @ViewBuilder actions: () -> A) -> some View { Any1() }
     public func confirmationDialog<A: View, M: View>(_: String, isPresented: Binding<Bool>, titleVisibility: Visibility = .automatic,
@@ -172,3 +174,7 @@ extension Never: Scene {}
 public struct WindowGroup<C: View>: Scene { public init(@ViewBuilder content: () -> C) {}; public var body: Never { fatalError() } }
 @MainActor public protocol App { associatedtype Body: Scene; @SceneBuilder var body: Body { get }; init() }
 extension App { public static func main() {} }
+@MainActor @propertyWrapper public struct UIApplicationDelegateAdaptor<D: NSObject & UIApplicationDelegate> {
+    public init(_: D.Type = D.self) {}
+    public var wrappedValue: D { fatalError() }
+}

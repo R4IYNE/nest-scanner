@@ -63,7 +63,7 @@ final class Scanner: NSObject, ObservableObject {
         (self.room, self.visit) = (room, visit)
         guard RoomCaptureSession.isSupported else { return fail("This phone has no depth sensor, so it cannot scan.") }
         guard await AVCaptureDevice.requestAccess(for: .video) else {
-            return fail("The camera is off for this app. Turn it on in Settings, Nest Scanner, Camera.")
+            return fail("The camera is off for this app. Turn it on in Settings, Nest Planner, Camera.")
         }
         let free = try? visit.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage
         if let free, free < 2_000_000_000 {

@@ -16,6 +16,19 @@ public struct Tasks: Codable, Equatable, Sendable {
     public var rooms: [Room]
     public var blanks: [Blank]
     public var pieces: [Piece]
+    /// The planner's web address.
+    public var planner: String?
+
+    /// The list comes over plain HTTP, but the planner has a sign-in: only a secure address will do for it.
+    public var site: URL? {
+        guard let planner, let url = URL(string: planner), url.scheme == "https", url.host != nil else { return nil }
+        return url
+    }
+}
+
+/// The planner's own pages stay in the app. A link to any other site, a shop's for instance, goes to the browser.
+public func leaves(_ site: URL, to link: URL) -> Bool {
+    (link.scheme == "https" || link.scheme == "http") && link.host != site.host
 }
 
 public enum SendError: Error, Equatable, LocalizedError {
