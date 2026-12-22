@@ -70,7 +70,7 @@ extension CapturedRoom {
         func all(_ list: [CapturedRoom.Surface], _ kind: String) -> [ScanCore.Surface] {
             list.map { ScanCore.Surface(kind: kind, size: [$0.dimensions.x, $0.dimensions.y], pose: Pose($0.transform).columns) }
         }
-        return all(walls, "wall") + all(doors, "door") + all(windows, "window") + all(openings, "opening")
+        return (all(walls, "wall") + all(doors, "door") + all(windows, "window") + all(openings, "opening")).filter(\.isReal)
     }
 }
 

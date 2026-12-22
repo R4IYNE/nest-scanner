@@ -47,7 +47,6 @@ final class Drawing {
     private let meshes = SCNNode(), outlines = SCNNode(), posts = SCNNode(), pins = SCNNode()
     private var chunks: [UUID: (made: ObjectIdentifier, node: SCNNode)] = [:]
     private var locked: [Vec3] = []
-    private var drawnOutline = Date.distantPast
 
     init() { [meshes, outlines, posts, pins].forEach(root.addChildNode) }
 
@@ -143,12 +142,15 @@ final class Drawing {
 
     // MARK: what RoomPlan recognises
 
-    func outline(_ flat: [Surface]) {
-        guard Date().timeIntervalSince(drawnOutline) > 0.4 else { return }
-        drawnOutline = Date()
+    /// Faint while it is still guessing.
+    func outline(_ lines: [(surface: Surface, settled: Bool)]) {
         outlines.childNodes.forEach { $0.removeFromParentNode() }
-        for s in flat {
-            for (a, b) in s.panel.edges { outlines.addChildNode(rod(a, b, Neon.colour(s.kind), radius: s.kind == "wall" ? 0.008 : 0.005)) }
+        for (s, settled) in lines {
+            for (a, b) in s.panel.edges {
+                let line = rod(a, b, Neon.colour(s.kind), radius: s.kind == "wall" ? 0.008 : 0.005)
+                line.opacity = settled ? 1 : 0.2
+                outlines.addChildNode(line)
+            }
         }
     }
 
@@ -160,8 +162,8 @@ final class Drawing {
             let half = Vec3(0, c.height / 2, 0)
             let post = rod(c.at - half, c.at + half, c.locked ? Neon.green : Neon.amber, radius: c.locked ? 0.014 : 0.007)
             posts.addChildNode(post)
-            // corners move a little as RoomPlan thinks again: the same one is the one within half a metre
-            if c.locked, !locked.contains(where: { simd_distance($0, c.at) < 0.5 }) {
+            // corners move a little as RoomPlan thinks again
+            if c.locked, !locked.contains(where: { simd_distance($0, c.at) < 0.3 }) {
                 locked.append(c.at)
                 fresh = true
                 pulse(c.at - half)

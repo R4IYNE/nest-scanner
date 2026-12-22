@@ -52,7 +52,7 @@ final class Recorder: @unchecked Sendable {
     }
 
     func progress(walls: [Panel], then: @escaping @MainActor (Result<RoomProgress, Error>) -> Void) {
-        run({ self.coverage.progress(walls: walls) }, then: then)
+        run({ self.coverage.hold(self.coverage.progress(walls: walls)) }, then: then)
     }
 
     struct Ending {
@@ -68,17 +68,22 @@ final class Recorder: @unchecked Sendable {
         run({
             guard let w = self.writer else { throw CocoaError(.fileNoSuchFile) }
             let flat = e.room?.flat ?? []
-            if let room = e.room { try w.save(room, as: "roomplan.json") }
-            if let raw = e.raw { try w.save(raw, as: "roomplan-raw.json") }
             try w.save(["home": e.home], as: "home.json")
-            var mesh = MeshFile()
-            for a in e.mesh { mesh.add(a) }
-            try mesh.data.write(to: w.folder.appendingPathComponent("mesh.ply"))
-            if let map = e.map {
-                let data = try NSKeyedArchiver.archivedData(withRootObject: map, requiringSecureCoding: true)
-                try data.write(to: mapFile, options: .atomic)
+            // none of these may cost the room: the PC measures from the frames
+            if let room = e.room { w.aside("roomplan.json") { try w.save(room, as: "roomplan.json") } }
+            if let raw = e.raw { w.aside("roomplan-raw.json") { try w.save(raw, as: "roomplan-raw.json") } }
+            w.aside("mesh.ply") {
+                var mesh = MeshFile()
+                for a in e.mesh { mesh.add(a) }
+                try mesh.data.write(to: w.folder.appendingPathComponent("mesh.ply"))
             }
-            let whole = self.coverage.progress(walls: flat.filter { $0.kind == "wall" }.map(\.panel)).whole
+            if let map = e.map {
+                w.aside("world map") {
+                    let data = try NSKeyedArchiver.archivedData(withRootObject: map, requiringSecureCoding: true)
+                    try data.write(to: mapFile, options: .atomic)
+                }
+            }
+            let whole = self.coverage.hold(self.coverage.progress(walls: flat.filter { $0.kind == "wall" }.map(\.panel))).whole
             // last: this is what makes the room count as finished
             try w.finish(marks: e.marks, surfaces: flat.filter { $0.kind != "wall" })
             self.writer = nil

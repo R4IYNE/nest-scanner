@@ -243,6 +243,8 @@ struct ScanScreen: View {
                 Text("No walls were recognised, but every photo and depth reading is kept.")
             } else {
                 Hologram(rooms: [shape]).frame(height: 320)
+                Text("These lines are a rough guide. Your PC measures from the photos and depth.")
+                    .font(.footnote).foregroundStyle(.secondary)
             }
             Text("\(percent(shape.whole)) covered, \(scanner.kept) photos")
                 .font(.system(.body, design: .monospaced))

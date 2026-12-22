@@ -31,15 +31,17 @@ public struct Mark: Codable, Equatable, Sendable {
     public var answer: String?
     public var at, from, to: [Float]?
     public var axis: Int?
+    /// When `at`, or `from` and `to`, were read: the PC moves them as it mends the frames of that moment.
+    public var times: [Double]?
 
-    public static func found(_ id: String, _ p: Vec3) -> Mark {
-        Mark(type: "blank", id: id, answer: "here", at: [p.x, p.y, p.z])
+    public static func found(_ id: String, _ p: Vec3, time: Double) -> Mark {
+        Mark(type: "blank", id: id, answer: "here", at: [p.x, p.y, p.z], times: [time])
     }
 
     public static func notHere(_ id: String) -> Mark { Mark(type: "blank", id: id, answer: "not_here") }
 
-    public static func piece(_ id: String, axis: Int, _ a: Vec3, _ b: Vec3) -> Mark {
-        Mark(type: "piece", id: id, from: [a.x, a.y, a.z], to: [b.x, b.y, b.z], axis: axis)
+    public static func piece(_ id: String, axis: Int, _ a: Vec3, _ b: Vec3, times: [Double]) -> Mark {
+        Mark(type: "piece", id: id, from: [a.x, a.y, a.z], to: [b.x, b.y, b.z], axis: axis, times: times)
     }
 }
 
@@ -48,6 +50,9 @@ public struct Surface: Codable, Equatable, Sendable {
     public var kind: String
     public var size, pose: [Float]
     public init(kind: String, size: [Float], pose: [Float]) { (self.kind, self.size, self.pose) = (kind, size, pose) }
+
+    /// False for one with a size or place that is not a number, which could be neither drawn nor written.
+    public var isReal: Bool { (size + pose).allSatisfy(\.isFinite) }
 }
 
 /// One room's files, written as they come so that a crash loses nothing already kept.
@@ -56,6 +61,7 @@ public final class RoomWriter {
     public let folder: URL
     public private(set) var frames = 0
     private let log: FileHandle
+    private var missing: [String: String] = [:]
 
     static let unit = 0.0005  // m a step of the 16 bit depth: 32 m at most
 
@@ -99,7 +105,14 @@ public final class RoomWriter {
     }
 
     public func save<T: Encodable>(_ value: T, as name: String) throws {
-        try JSONEncoder().encode(value).write(to: folder.appendingPathComponent(name), options: .atomic)
+        let json = JSONEncoder()
+        json.nonConformingFloatEncodingStrategy = .convertToString(positiveInfinity: "inf", negativeInfinity: "-inf", nan: "nan")
+        try json.encode(value).write(to: folder.appendingPathComponent(name), options: .atomic)
+    }
+
+    /// For what the PC can measure without: when it cannot be written, the room is kept and missing.json says why.
+    public func aside(_ name: String, _ write: () throws -> Void) {
+        do { try write() } catch { missing[name] = "\(error)" }
     }
 
     /// Marks the room whole; `finishedRooms` counts only these.
@@ -107,6 +120,7 @@ public final class RoomWriter {
         try log.synchronize()
         try save(marks, as: "marks.json")
         try save(surfaces, as: "surfaces.json")
+        if !missing.isEmpty { try save(missing, as: "missing.json") }
         try save(["frames": frames], as: "room.json")
     }
 }

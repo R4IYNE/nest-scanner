@@ -15,7 +15,8 @@ final class GuideTests: XCTestCase {
         XCTAssertTrue(Advice.next(at(0.5, 0, 0)).text.contains("walls"))
         XCTAssertTrue(Advice.next(at(1, 0, 0)).text.contains("ceiling"))
         XCTAssertTrue(Advice.next(at(1, 1, 0)).text.contains("floor"))
-        XCTAssertEqual(Advice.next(at(1, 1, 1, locked: [true, false])).text, "1 corner left: stand back and look into it")
+        XCTAssertEqual(Advice.next(at(1, 1, 1, locked: [true, false])).text, "1 corner left: step back and turn slowly to it. Skip it if it is behind furniture")
+        XCTAssertTrue(Advice.next(at(1, 1, 1, locked: [false, false])).text.hasPrefix("2 corners left: step back and turn slowly to each."))
         XCTAssertTrue(Advice.next(at(1, 1, 1)).text.contains("All covered"))
     }
 
@@ -23,6 +24,20 @@ final class GuideTests: XCTestCase {
         XCTAssertNil(Advice.trouble(.same))
         XCTAssertEqual(Advice.trouble(.tooFast)?.warning, true)
         XCTAssertFalse(Advice.next(RoomProgress()).warning)
+    }
+
+    func testLinesHoldStillUntilTheyReallyMove() {
+        func door(_ x: Float) -> Surface { Surface(kind: "door", size: [0.8, 2], pose: looking(0, at: Vec3(x, 1, 0)).columns) }
+        var s = Steady()
+        s.take([door(1)], time: 10)
+        XCTAssertEqual(s.lines(time: 10).map(\.settled), [false])
+        s.take([door(1.02)], time: 11)
+        XCTAssertEqual(s.surfaces, [door(1)])  // a shiver is not a move
+        XCTAssertEqual(s.lines(time: 12).map(\.settled), [true])
+        s.take([door(1.2), door(1)], time: 12)
+        XCTAssertEqual(s.lines(time: 12).map(\.settled), [false, true])
+        s.take([], time: 13)
+        XCTAssertTrue(s.surfaces.isEmpty)
     }
 
     func testAimIsTheWallAhead() {

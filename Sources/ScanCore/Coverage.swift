@@ -55,6 +55,7 @@ public struct Coverage: Sendable {
     static let size: Float = 0.06
     static let cell: Float = 0.25
     private var seen: Set<Cube> = []
+    private var done: [Vec3] = []  // corners read so far
 
     public init() {}
 
@@ -107,6 +108,18 @@ public struct Coverage: Sendable {
             }
         }
         return out
+    }
+
+    /// A corner once read stays read, though RoomPlan goes on moving its walls about.
+    public mutating func hold(_ p: RoomProgress) -> RoomProgress {
+        var p = p
+        for i in p.corners.indices {
+            let c = p.corners[i].at
+            let known = done.contains { length(Vec3($0.x - c.x, 0, $0.z - c.z)) < Self.cell }
+            if p.corners[i].locked, !known { done.append(c) }
+            p.corners[i].locked = p.corners[i].locked || known
+        }
+        return p
     }
 
     /// Points on the floor (x, z) a cell apart with the walls around them: a ray each way meets a wall both ways.

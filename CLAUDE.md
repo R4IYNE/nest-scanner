@@ -25,5 +25,8 @@ README.md.
 
 ## Now
 
-Written and type-checked, never run on a phone. Only a phone can show: whether depth stays on under RoomPlan, whether a
-saved map is recognised, the mesh's look, whether photos and depth line up, and how the 3D walk runs inside the app.
+Run once on a phone: depth stays on under RoomPlan, and photos and depth line up. That run lost its room to a side file
+that would not write, and ARKit slipped by centimetres on quick turns; the PC mends the slips. The fixes since then have
+not been on a phone. Still to be seen there: a whole send, whether a saved map is recognised, and the 3D walk in the app.
+
+- Only the frames, marks and surfaces may stop a room being saved. Anything else goes through `RoomWriter.aside`.

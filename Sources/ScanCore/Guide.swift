@@ -14,7 +14,7 @@ public struct Advice: Equatable, Sendable {
         case .keep, .same: return nil
         case .lost: return warn("Lost my place. Point back at something already scanned")
         case .tooDark: return warn("Too dark to see. Put the lights on")
-        case .tooFast: return warn("Slow down")
+        case .tooFast: return warn("Slow down. Nothing is kept at this speed")
         }
     }
 
@@ -24,7 +24,10 @@ public struct Advice: Equatable, Sendable {
         if p.ceiling < 0.8 { return Advice("Tilt up and sweep the ceiling") }
         if p.floor < 0.7 { return Advice("Tilt down and sweep the floor") }
         let left = p.corners.count - p.locked
-        if left > 0 { return Advice("\(left) \(left == 1 ? "corner" : "corners") left: stand back and look into \(left == 1 ? "it" : "each")") }
+        if left > 0 {
+            let (corners, each, any) = left == 1 ? ("corner", "it", "it if it is") : ("corners", "each", "any")
+            return Advice("\(left) \(corners) left: step back and turn slowly to \(each). Skip \(any) behind furniture")
+        }
         return Advice("All covered. Finish when you like")
     }
 }
@@ -50,6 +53,38 @@ extension Panel {
     public var edges: [(Vec3, Vec3)] {
         let (w, h) = (width / 2, height / 2)
         return [(at(-w, -h), at(-w, h)), (at(w, -h), at(w, h)), (at(-w, -h), at(w, -h)), (at(-w, h), at(w, h))]
+    }
+}
+
+/// RoomPlan shifts its lines several times a second. This holds each still until it has really moved, and tells those it
+/// has stopped changing from those it is still guessing at.
+public struct Steady: Sendable {
+    static let same: Float = 0.04  // m
+    static let wait = 1.5  // s
+    private var held: [(surface: Surface, since: Double)] = []
+
+    public init() {}
+
+    public var surfaces: [Surface] { held.map(\.surface) }
+
+    public mutating func take(_ now: [Surface], time: Double) {
+        var left = held
+        held = now.map { s in
+            guard let i = left.firstIndex(where: { Self.alike($0.surface, s) }) else { return (s, time) }
+            return left.remove(at: i)
+        }
+    }
+
+    public func lines(time: Double) -> [(surface: Surface, settled: Bool)] {
+        held.map { ($0.surface, time - $0.since >= Self.wait) }
+    }
+
+    private static func alike(_ a: Surface, _ b: Surface) -> Bool {
+        let (p, q) = (a.panel, b.panel)
+        func apart(_ side: Float) -> Float {
+            length(p.at(side * p.width / 2, side * p.height / 2) - q.at(side * q.width / 2, side * q.height / 2))
+        }
+        return a.kind == b.kind && apart(-1) < same && apart(1) < same
     }
 }
 

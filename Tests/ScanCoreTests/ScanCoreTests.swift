@@ -80,6 +80,16 @@ final class CoverageTests: XCTestCase {
         XCTAssertEqual(c.progress(walls: walls).locked, 1)
     }
 
+    func testACornerOnceReadStaysReadWhileItsWallsMove() {
+        var c = Coverage()
+        c.add(points(on: walls[0]) + points(on: walls[2]))
+        XCTAssertEqual(c.hold(c.progress(walls: walls)).locked, 1)
+        var moved = walls
+        for i in moved.indices { moved[i].pose.at += Vec3(0.17, 0, 0.17) }  // out of reach of what was read
+        XCTAssertEqual(c.progress(walls: moved).locked, 0)
+        XCTAssertEqual(c.hold(c.progress(walls: moved)).locked, 1)
+    }
+
     func testAWholeRoomIsWhole() {
         var c = Coverage()
         for w in walls { c.add(points(on: w)) }
@@ -132,10 +142,23 @@ final class BundleTests: XCTestCase {
         let a = try RoomWriter(visit: home, id: "a"), b = try RoomWriter(visit: home, id: "b")
         try a.add(time: 0, jpeg: nil, lens: lens, depth: map, pose: looking(0))
         try b.add(time: 0, jpeg: nil, lens: lens, depth: map, pose: looking(0))
-        try a.finish(marks: [.found("x", Vec3(1, 2, 3)), .notHere("y")], surfaces: [])
+        try a.finish(marks: [.found("x", Vec3(1, 2, 3), time: 4), .notHere("y")], surfaces: [])
         let m = try Visit.close(home, device: "t", checksum: SHA256.hex)
         XCTAssertEqual(m.rooms.map(\.id), ["a"])
         XCTAssertEqual(Set(m.files.map(\.path)), ["a/00000.conf", "a/00000.depth", "a/frames.jsonl", "a/marks.json", "a/room.json", "a/surfaces.json"])
+    }
+
+    func testAFileThatCannotBeWrittenDoesNotCostTheRoom() throws {
+        let r = try RoomWriter(visit: home, id: "a")
+        try r.add(time: 0, jpeg: nil, lens: lens, depth: map, pose: looking(0))
+        try r.save([Float.nan, .infinity, 1], as: "odd.json")  // plain JSON refuses these
+        r.aside("raw.json") { throw CocoaError(.fileWriteUnknown) }
+        try r.finish(marks: [], surfaces: [])
+        let files = try Visit.close(home, device: "t", checksum: SHA256.hex).files.map(\.path)
+        XCTAssertTrue(files.contains("a/room.json") && files.contains("a/odd.json"))
+        let why = try JSONDecoder().decode([String: String].self, from: Data(contentsOf: home.appendingPathComponent("a/missing.json")))
+        XCTAssertEqual(Array(why.keys), ["raw.json"])
+        XCTAssertFalse(Surface(kind: "door", size: [1, .nan], pose: looking(0).columns).isReal)
     }
 
     func testARoomScannedAgainReplacesItself() throws {

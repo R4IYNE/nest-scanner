@@ -33,9 +33,11 @@ final class Scanner: NSObject, ObservableObject {
     private var room = ""
     private var timer: Timer?
     private var gate = FrameGate()
-    private var walls: [Panel] = []
+    private var steady = Steady()
     private var latest: CapturedRoom?
     private var lastTime = 0.0
+    private var aimTime = 0.0
+    private var firstTime = 0.0
     private var ticks = 0
     private var blind = 0
     private var waiting = 0
@@ -114,7 +116,7 @@ final class Scanner: NSObject, ObservableObject {
 
     private func begin() {
         guard let visit else { return }
-        (progress, kept, marks, firstEnd, walls, latest, gate) = (RoomProgress(), 0, [], nil, [], nil, FrameGate())
+        (progress, kept, marks, firstEnd, steady, latest, gate) = (RoomProgress(), 0, [], nil, Steady(), nil, FrameGate())
         (blind, saving, aim, endedEarly) = (0, false, nil, nil)
         (scan, answered) = (scan + 1, false)
         advice = Advice.next(progress)
@@ -154,6 +156,7 @@ final class Scanner: NSObject, ObservableObject {
         guard abs(shapes) < 0.02 else { return fail("The depth picture and the photo do not line up on this phone. Nothing was kept.") }
         blind = 0
         aim = tracking ? depth.aimed(lens: lens, pose: pose) : nil
+        aimTime = frame.timestamp
 
         guard waiting < 4 else { return }  // the files are behind: leave the gate alone, so this view is asked for again
         let answer = gate.ask(pose, time: frame.timestamp, light: frame.lightEstimate.map { Float($0.ambientIntensity) }, tracking: tracking)
@@ -171,7 +174,8 @@ final class Scanner: NSObject, ObservableObject {
             }
         }
         if ticks % 5 == 0 {
-            recorder.progress(walls: walls) { [weak self] r in
+            drawing.outline(steady.lines(time: frame.timestamp))
+            recorder.progress(walls: steady.surfaces.filter { $0.kind == "wall" }.map(\.panel)) { [weak self] r in
                 guard let self, case let .success(p) = r, self.stage == .scanning else { return }
                 self.progress = p
                 if self.drawing.corners(p.corners) { UIImpactFeedbackGenerator(style: .rigid).impactOccurred() }
@@ -215,7 +219,7 @@ final class Scanner: NSObject, ObservableObject {
 
     func markFound(_ b: Tasks.Blank) {
         guard let aim else { return }
-        put(.found(b.id, aim), at: [aim])
+        put(.found(b.id, aim, time: aimTime), at: [aim])
     }
 
     func markNotHere(_ b: Tasks.Blank) { put(.notHere(b.id), at: []) }
@@ -224,12 +228,12 @@ final class Scanner: NSObject, ObservableObject {
     func markEnd(of p: Tasks.Piece) -> Bool {
         guard let aim else { return false }
         guard let from = firstEnd else {
-            firstEnd = aim
+            (firstEnd, firstTime) = (aim, aimTime)
             drawing.pin(aim)
             return false
         }
         firstEnd = nil
-        put(.piece(p.id, axis: p.axis, from, aim), at: [aim])
+        put(.piece(p.id, axis: p.axis, from, aim, times: [firstTime, aimTime]), at: [aim])
         drawing.line(from, aim)
         return true
     }
@@ -325,9 +329,7 @@ extension Scanner: RoomCaptureSessionDelegate {
         Task { @MainActor in
             guard self.stage == .scanning else { return }
             self.latest = room
-            let flat = room.flat
-            self.walls = flat.filter { $0.kind == "wall" }.map(\.panel)
-            self.drawing.outline(flat)
+            self.steady.take(room.flat, time: self.lastTime)
         }
     }
 
