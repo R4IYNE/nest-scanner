@@ -33,4 +33,4 @@ With Swift and Visual Studio's C++ tools installed:
 
 The `app` workflow, started by hand, builds `NestScanner.ipa` unsigned. To put it on a phone, sign it with your own
 Apple ID, for example with Sideloadly. With a free Apple ID it runs for 7 days before it has to be signed again. On a
-Mac: `brew install xcodegen`, `mkdir -p DerivedData`, `xcodegen generate`, then open `NestScanner.xcodeproj`.
+Mac: `brew install xcodegen`, `mkdir -p Generated`, `xcodegen generate`, then open `NestScanner.xcodeproj`.

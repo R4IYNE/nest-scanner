@@ -3,4 +3,5 @@
 *.ipa
 Payload/
 DerivedData/
+Generated/
 Scans/

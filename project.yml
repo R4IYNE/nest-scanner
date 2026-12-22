@@ -26,7 +26,8 @@ targets:
       PRODUCT_BUNDLE_IDENTIFIER: com.nestscanner.app
       TARGETED_DEVICE_FAMILY: "1"
     info:
-      path: DerivedData/Info.plist
+      # never in DerivedData: Xcode keeps an info.plist of its own there and writes over this one
+      path: Generated/Info.plist
       properties:
         CFBundleDisplayName: Nest Planner
         # loose icon files, so that no asset catalogue has to be built

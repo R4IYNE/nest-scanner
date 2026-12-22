@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: brew install xcodegen
-      - run: mkdir -p DerivedData && xcodegen generate
+      - run: mkdir -p Generated && xcodegen generate
       - name: Build
         run: |
           set -o pipefail
@@ -34,6 +34,10 @@ jobs:
           test -x Payload/NestScanner.app/NestScanner
           test -f "Payload/NestScanner.app/Icon60@3x.png"
           plutil -p Payload/NestScanner.app/Info.plist
+          # without these the phone refuses the app, or closes it when the camera starts
+          for key in CFBundleIdentifier CFBundleExecutable CFBundleDisplayName NSCameraUsageDescription NSLocalNetworkUsageDescription; do
+            plutil -extract "$key" raw Payload/NestScanner.app/Info.plist
+          done
           zip -qry NestScanner.ipa Payload
       - uses: actions/upload-artifact@v7
         if: always()
